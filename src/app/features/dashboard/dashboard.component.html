@@ -1,0 +1,171 @@
+<div class="dashboard">
+
+  <!-- ── Loading ──────────────────────────────────────────────── -->
+  @if (loading()) {
+    <div class="state-screen">
+      <div class="loader-ring"></div>
+      <p class="state-screen__title">Carregando contributions…</p>
+      <p class="state-screen__sub">Buscando dados do GitHub ano a ano</p>
+    </div>
+
+  <!-- ── Error ────────────────────────────────────────────────── -->
+  } @else if (error(); as message) {
+    <div class="state-screen">
+      <div class="error-icon-wrap">
+        <mat-icon class="error-icon">report_problem</mat-icon>
+      </div>
+      <h2 class="state-screen__title">Não foi possível carregar os dados</h2>
+      <p class="state-screen__body">{{ message }}</p>
+      <div class="error-hint">
+        <mat-icon>info</mat-icon>
+        <span>
+          Abra <code>src/environments/environment.ts</code>, preencha
+          <code>githubToken</code> e recarregue a página.
+          Gere o token em <strong>github.com/settings/tokens</strong>
+          com o escopo <code>read:user</code>.
+        </span>
+      </div>
+    </div>
+
+  <!-- ── Dashboard ────────────────────────────────────────────── -->
+  } @else if (user(); as u) {
+
+    <!-- Row 1: Hero ←→ Stats -->
+    <div class="row-top">
+
+      <!-- Hero (left) -->
+      <header class="hero">
+        <div class="hero__glow" aria-hidden="true"></div>
+        <img class="hero__avatar" [src]="u.avatarUrl" [alt]="u.login" />
+        <div class="hero__identity">
+          <h1 class="hero__name">{{ u.name }}</h1>
+          <a class="hero__login"
+             [href]="'https://github.com/' + u.login"
+             target="_blank" rel="noopener">
+            <mat-icon>alternate_email</mat-icon>{{ u.login }}
+          </a>
+          @if (u.bio) { <p class="hero__bio">{{ u.bio }}</p> }
+          <div class="hero__meta">
+            <span class="hero__chip"><mat-icon>group</mat-icon>{{ formatNumber(u.followersCount) }} seguidores</span>
+            <span class="hero__chip"><mat-icon>calendar_month</mat-icon>{{ joinYear(u.createdAt) }}</span>
+            <span class="hero__chip"><mat-icon>history</mat-icon>{{ accountAgeLabel(u.createdAt) }}</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Stats (right) -->
+      @if (stats(); as s) {
+        <div class="stats-grid">
+          <app-stats-card icon="hub"   label="Total all-time"
+            [value]="formatNumber(s.allTimeTotal)"
+            [description]="'Média ' + s.dailyAverage + '/dia desde ' + joinYear(u.createdAt)"
+            accentColor="var(--accent-blue)" />
+          <app-stats-card icon="today" label="Ano atual"
+            [value]="formatNumber(s.currentYearTotal)"
+            description="Contributions em 2026 até hoje"
+            accentColor="var(--accent-green)" />
+          <app-stats-card icon="emoji_events" label="Melhor ano"
+            [value]="s.bestYear"
+            [description]="formatNumber(s.bestYearTotal) + ' contributions'"
+            accentColor="var(--accent-orange)" />
+          <app-stats-card icon="local_fire_department" label="Maior streak"
+            [value]="s.longestStreak + ' dias'"
+            description="Dias consecutivos com ≥ 1 contribution"
+            accentColor="var(--accent-red)" />
+        </div>
+      }
+    </div>
+
+    <!-- Row 2: Heatmap calendar -->
+    <section class="panel">
+      <div class="panel__head">
+        <div>
+          <h2 class="panel__title">Calendário de contributions</h2>
+          @if (selectedYear()) {
+            <p class="panel__sub">
+              <span class="highlight">{{ formatNumber(selectedYearTotal()) }}</span>
+              contributions em {{ selectedYear() }}
+            </p>
+          }
+        </div>
+
+        <!-- PrimeNG Select -->
+        <p-select
+          [options]="yearOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="selectedYear()"
+          (ngModelChange)="onYearChange($event)"
+          placeholder="Ano"
+          styleClass="year-select"
+        />
+      </div>
+
+      @if (selectedYearData(); as yd) {
+        <app-contribution-heatmap [weeks]="yd.weeks" [year]="yd.year" />
+      }
+    </section>
+
+    <!-- Row 3: Bar chart ←→ Breakdown -->
+    <div class="row-bottom">
+
+      <!-- Bar chart (left) -->
+      <section class="panel panel--chart">
+        <h2 class="panel__title">Histórico por ano</h2>
+        <p class="panel__sub">Clique em uma barra para filtrar</p>
+        <div class="barchart">
+          @for (bar of barData(); track bar.year) {
+            <button
+              class="barchart__col"
+              [class.barchart__col--active]="bar.year === selectedYear()"
+              (click)="onYearChange(bar.year)"
+              [attr.aria-pressed]="bar.year === selectedYear()"
+            >
+              <span class="barchart__total">{{ bar.formattedTotal }}</span>
+              @if (bar.deltaPercent !== null) {
+                <span class="barchart__delta"
+                      [class.positive]="bar.deltaPercent >= 0"
+                      [class.negative]="bar.deltaPercent < 0">
+                  {{ formatDelta(bar.deltaPercent) }}
+                </span>
+              }
+              <div class="barchart__bar-wrap">
+                <div class="barchart__bar" [style.height.%]="bar.heightPercent"></div>
+              </div>
+              <span class="barchart__year">{{ bar.year }}</span>
+            </button>
+          }
+        </div>
+      </section>
+
+      <!-- Breakdown (right) -->
+      @if (selectedYearData(); as yd) {
+        <section class="breakdown">
+          <h2 class="panel__title">
+            Detalhamento — {{ selectedYear() }}
+            <span class="section-title__sub">{{ formatNumber(yd.totalContributions) }} total</span>
+          </h2>
+          <div class="breakdown__grid">
+            <app-stats-card icon="commit"      label="Commits"
+              [value]="formatNumber(yd.totalCommits)"
+              [description]="pct(yd.totalCommits, yd.totalContributions) + '% — código enviado diretamente'"
+              accentColor="var(--accent-blue)" />
+            <app-stats-card icon="merge"       label="Pull Requests"
+              [value]="formatNumber(yd.totalPullRequests)"
+              [description]="pct(yd.totalPullRequests, yd.totalContributions) + '% — código via PR'"
+              accentColor="var(--accent-purple)" />
+            <app-stats-card icon="bug_report"  label="Issues"
+              [value]="formatNumber(yd.totalIssues)"
+              [description]="pct(yd.totalIssues, yd.totalContributions) + '% — problemas reportados'"
+              accentColor="var(--accent-orange)" />
+            <app-stats-card icon="rate_review" label="Reviews"
+              [value]="formatNumber(yd.totalReviews)"
+              [description]="pct(yd.totalReviews, yd.totalContributions) + '% — code reviews em PRs'"
+              accentColor="var(--accent-green)" />
+          </div>
+        </section>
+      }
+    </div>
+
+  }
+</div>

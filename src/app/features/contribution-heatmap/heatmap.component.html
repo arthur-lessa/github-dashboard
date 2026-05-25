@@ -1,0 +1,40 @@
+<div class="cal-grid">
+  @for (month of calendarMonths(); track month.name) {
+    <div class="cal-month">
+
+      <!-- Month header -->
+      <div class="cal-month__head">
+        <span class="cal-month__name">{{ month.shortName }}</span>
+        @if (month.total > 0) {
+          <span class="cal-month__total">{{ month.total }}</span>
+        } @else {
+          <span class="cal-month__total cal-month__total--zero">0</span>
+        }
+      </div>
+
+      <!-- Weekday labels -->
+      <div class="cal-month__weekdays">
+        @for (wd of weekdayAbbrs; track wd) {
+          <span>{{ wd.slice(0, 1) }}</span>
+        }
+      </div>
+
+      <!-- Day cells -->
+      <div class="cal-month__days">
+        @for (cell of month.days; track $index) {
+          @if (!cell.isEmpty) {
+            <div
+              class="cal-day"
+              [style.background-color]="cellColor(cell)"
+              [matTooltip]="cellTitle(cell)"
+              matTooltipPosition="above"
+            ></div>
+          } @else {
+            <div class="cal-day cal-day--empty"></div>
+          }
+        }
+      </div>
+
+    </div>
+  }
+</div>
